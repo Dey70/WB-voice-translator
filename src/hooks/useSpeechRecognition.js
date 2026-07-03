@@ -11,19 +11,43 @@ const LANG_CODES = {
 }
 
 const isNative = () => Capacitor.isNativePlatform()
-const MICROPHONE_PERMISSION_ERROR = 'Microphone access is blocked. Go to Settings > Apps > KothaSetu > Permissions > Microphone.'
+const NATIVE_MICROPHONE_PERMISSION_ERROR = 'Microphone access is blocked. Open KothaSetu in your device settings and allow microphone access.'
+const SAFARI_MICROPHONE_PERMISSION_ERROR = 'Microphone access is blocked. Open iPhone Settings > Safari > Microphone and set it to Ask or Allow, then refresh this page. You can also use Safari’s website settings for this site and allow microphone access.'
 
-const getErrorMessage = (error) => {
+const getNativeErrorMessage = (error) => {
   if (error === 'no-speech')                      return 'No speech detected. Move closer to the microphone and try again.'
   if (error === 'audio-capture')                  return 'No microphone was found. Check your device microphone.'
   if (error === 'not-allowed' ||
       error === 'service-not-allowed' ||
       error === 'denied' ||
       error === 'missing permission' ||
-      error === 'insufficient permissions')       return MICROPHONE_PERMISSION_ERROR
+      error === 'insufficient permissions')       return NATIVE_MICROPHONE_PERMISSION_ERROR
   if (error === 'network')                        return 'Speech recognition needs a stable connection on this device.'
   if (error === 'language-not-supported')         return 'This spoken language is not supported on your device.'
   return 'Speech could not be recognized. Please try again or type the message.'
+}
+
+const getMediaErrorMessage = (error, isIOS) => {
+  switch (error?.name) {
+    case 'NotAllowedError': return isIOS ? SAFARI_MICROPHONE_PERMISSION_ERROR : 'Microphone access was denied. Allow microphone access in this site’s browser settings, then refresh the page.'
+    case 'NotFoundError': return 'No microphone was found on this device.'
+    case 'NotReadableError': return 'The microphone is busy or unavailable. Close other apps using it and try again.'
+    case 'SecurityError': return 'Microphone access is blocked by the browser or an insecure connection. Open this site over HTTPS.'
+    case 'OverconstrainedError': return 'This device cannot satisfy the requested microphone settings.'
+    case 'AbortError': return 'Microphone access was interrupted. Tap the microphone and try again.'
+    default: return 'The microphone could not be opened. Check Safari’s microphone setting and try again.'
+  }
+}
+
+const getWebRecognitionError = (error, microphoneAllowed) => {
+  if ((error === 'not-allowed' || error === 'service-not-allowed') && microphoneAllowed)
+    return 'Microphone permission is allowed, but Safari speech recognition failed. Please type your sentence or refresh Safari and try again.'
+  if (error === 'not-allowed' || error === 'service-not-allowed') return SAFARI_MICROPHONE_PERMISSION_ERROR
+  if (error === 'no-speech') return 'No speech detected. Move closer to the microphone and try again.'
+  if (error === 'audio-capture') return 'Safari could not capture microphone audio. Close other apps using the microphone and try again.'
+  if (error === 'network') return 'Speech recognition needs a stable connection on this device.'
+  if (error === 'language-not-supported') return 'This spoken language is not supported on this device. Please type instead.'
+  return 'Safari speech recognition failed. Please type your sentence or refresh and try again.'
 }
 
 // ─── Native (Capacitor) implementation ───────────────────────────────────────
@@ -72,11 +96,11 @@ function useNativeSpeechRecognition() {
         permission = await SpeechRecognition.requestPermissions()
       }
       if (permission.speechRecognition !== 'granted') {
-        setError(MICROPHONE_PERMISSION_ERROR)
+        setError(NATIVE_MICROPHONE_PERMISSION_ERROR)
         return false
       }
     } catch (permissionError) {
-      setError(getErrorMessage(permissionError?.message?.toLowerCase() || 'denied'))
+      setError(getNativeErrorMessage(permissionError?.message?.toLowerCase() || 'denied'))
       return false
     }
 
@@ -131,7 +155,7 @@ function useNativeSpeechRecognition() {
     } catch (err) {
       if (isCurrent()) {
         removeListeners()
-        setError(getErrorMessage(err?.message?.toLowerCase() ?? ''))
+        setError(getNativeErrorMessage(err?.message?.toLowerCase() ?? ''))
         setIsListening(false)
       }
       return false
@@ -170,6 +194,7 @@ function useNativeSpeechRecognition() {
 // ─── Web (browser) implementation — unchanged ─────────────────────────────────
 
 const getIsIOS = () => /iPad|iPhone|iPod/.test(platformServices.runtime.getUserAgent())
+  || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 
 function useWebSpeechRecognition() {
   const [transcript,  setTranscript]  = useState('')
@@ -186,6 +211,9 @@ function useWebSpeechRecognition() {
   const callbackRef         = useRef(null)
   const lastDeliveredRef    = useRef('')
   const recognitionErrorRef = useRef(false)
+  const microphoneAllowedRef = useRef(false)
+  const diagnosticsLoggedRef = useRef(false)
+  const startingRef         = useRef(false)
   const mountedRef          = useRef(true)
 
   const WebSpeechRecognition = platformServices.speechRecognition.getConstructor()
@@ -218,9 +246,51 @@ function useWebSpeechRecognition() {
     if (mountedRef.current) setIsListening(false)
   }, [clearStartTimer, disposeRecognition])
 
-  const startListening = useCallback((langCode, onResultCallback) => {
+  const startListening = useCallback(async (langCode, onResultCallback) => {
     if (!WebSpeechRecognition) {
-      setError('Voice input is unavailable here. Use Chrome on Android or type the message.')
+      setError('Voice recognition is not supported on this browser. Please type instead.')
+      return false
+    }
+    if (recognitionRef.current || isListening || startingRef.current) return false
+    startingRef.current = true
+
+    if (!diagnosticsLoggedRef.current) {
+      diagnosticsLoggedRef.current = true
+      console.info('[KothaSetu speech diagnostics]', {
+        userAgent: navigator.userAgent,
+        secureContext: window.isSecureContext,
+        mediaDevices: Boolean(navigator.mediaDevices),
+        getUserMedia: Boolean(navigator.mediaDevices?.getUserMedia),
+        SpeechRecognition: Boolean(window.SpeechRecognition),
+        webkitSpeechRecognition: Boolean(window.webkitSpeechRecognition),
+      })
+    }
+
+    if (!window.isSecureContext) {
+      setError('Microphone access requires a secure HTTPS connection.')
+      startingRef.current = false
+      return false
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setError('Microphone access is unavailable in this browser. Please type instead.')
+      startingRef.current = false
+      return false
+    }
+
+    microphoneAllowedRef.current = false
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      stream.getTracks().forEach(track => track.stop())
+      microphoneAllowedRef.current = true
+    } catch (mediaError) {
+      console.error('[KothaSetu microphone error]', { name: mediaError?.name, message: mediaError?.message })
+      if (mountedRef.current) setError(getMediaErrorMessage(mediaError, isIOS))
+      startingRef.current = false
+      return false
+    }
+
+    if (!mountedRef.current || recognitionRef.current || isListening) {
+      startingRef.current = false
       return false
     }
     sessionRef.current += 1
@@ -237,8 +307,8 @@ function useWebSpeechRecognition() {
     recognitionRef.current = r
     r.lang            = LANG_CODES[langCode] || langCode
     r.continuous      = false
-    r.interimResults  = !isIOS
-    r.maxAlternatives = isIOS ? 1 : 3
+    r.interimResults  = true
+    r.maxAlternatives = 1
 
     const isCurrent    = () => mountedRef.current && sessionRef.current === sessionId
     const compileFinal = () =>
@@ -270,8 +340,9 @@ function useWebSpeechRecognition() {
     }
     r.onerror  = (event) => {
       if (!isCurrent() || event.error === 'aborted') return
+      console.error('[KothaSetu recognition error]', { error: event.error, message: event.message || '' })
       recognitionErrorRef.current = true
-      setError(getErrorMessage(event.error))
+      setError(getWebRecognitionError(event.error, microphoneAllowedRef.current))
       setIsListening(false)
     }
     r.onend    = () => {
@@ -287,22 +358,30 @@ function useWebSpeechRecognition() {
       setIsListening(false)
     }
 
-    startTimerRef.current = setTimeout(() => {
-      startTimerRef.current = null
-      if (!isCurrent() || manualStopRef.current) return
-      try { r.start() } catch {
-        recognitionRef.current = null
-        setError('The microphone is busy. Wait a moment and tap again.')
-        setIsListening(false)
-      }
-    }, isIOS ? 180 : 0)
+    if (!isCurrent() || manualStopRef.current) {
+      startingRef.current = false
+      return false
+    }
+    try {
+      r.start()
+      startingRef.current = false
+    } catch (startError) {
+      recognitionRef.current = null
+      startingRef.current = false
+      console.error('[KothaSetu recognition start error]', { name: startError?.name, message: startError?.message })
+      setError(startError?.name === 'InvalidStateError'
+        ? 'Voice recognition is already active. Wait a moment and try again.'
+        : 'Microphone permission is allowed, but Safari speech recognition failed. Please type your sentence or refresh Safari and try again.')
+      setIsListening(false)
+      return false
+    }
 
     return true
-  }, [WebSpeechRecognition, disposeRecognition, isIOS, resetTranscript])
+  }, [WebSpeechRecognition, disposeRecognition, isIOS, isListening, resetTranscript])
 
   useEffect(() => {
     mountedRef.current = true
-    return () => { mountedRef.current = false; sessionRef.current += 1; disposeRecognition() }
+    return () => { mountedRef.current = false; startingRef.current = false; sessionRef.current += 1; disposeRecognition() }
   }, [disposeRecognition])
 
   useEffect(() => platformServices.lifecycle.subscribe(({ active }) => {
