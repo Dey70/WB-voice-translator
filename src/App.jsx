@@ -21,10 +21,12 @@ const Guide         = lazy(() => import('./pages/Guide'))
 const TravelInfo    = lazy(() => import('./pages/TravelInfo'))
 const FoodGuide     = lazy(() => import('./pages/FoodGuide'))
 const RouteMap      = lazy(() => import('./pages/RouteMap'))
+const StoryViewer   = lazy(() => import('./pages/StoryViewer'))
 
 function RouteAwareNavbar() {
   const { pathname } = useLocation()
-  return pathname === '/places/routes' ? null : <Navbar />
+  if (pathname === '/places/routes' || pathname.startsWith('/stories')) return null
+  return <Navbar />
 }
 
 function AnimatedRoutes() {
@@ -52,6 +54,7 @@ function AnimatedRoutes() {
         <Route path="/collections"   element={<Collections />} />
         <Route path="/guide"         element={<Guide />} />
         <Route path="/travel-info"   element={<TravelInfo />} />
+        <Route path="/stories/:storyId" element={<StoryViewer />} />
       </Routes>
     </div>
   )
