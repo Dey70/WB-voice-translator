@@ -180,10 +180,10 @@ export default function App() {
         <SundarbansTree color={landmarkColor} />
       </div>
 
-      <div style={{ position: 'relative', zIndex: 1 }}>
+      <div className="app-shell" style={{ position: 'relative', zIndex: 1 }}>
         <RouteAwareNavbar />
         <OfflineNotice />
-        <div id="main-content">
+        <div id="main-content" className="app-scroll-region">
         <Suspense fallback={<div className="route-loader" role="status" aria-live="polite" aria-label="Loading page">Loading…</div>}>
           <AnimatedRoutes />
         </Suspense>
