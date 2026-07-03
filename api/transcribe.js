@@ -85,23 +85,38 @@ export default async function handler(req, res) {
     form.append('model', process.env.GROQ_TRANSCRIBE_MODEL || 'whisper-large-v3')
     form.append('language', language.split('-')[0])
 
-    const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), 25000)
-    let upstream
-    try {
-      upstream = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${apiKey}` },
-        body: form,
-        signal: controller.signal,
-      })
-    } finally {
-      clearTimeout(timeout)
+    const callProvider = async () => {
+      const controller = new AbortController()
+      const timeout = setTimeout(() => controller.abort(), 25000)
+      try {
+        return await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${apiKey}` },
+          body: form,
+          signal: controller.signal,
+        })
+      } finally {
+        clearTimeout(timeout)
+      }
+    }
+
+    // Groq occasionally returns transient 429/5xx under load (e.g. two speakers
+    // in quick succession in conversation mode). Retry once after a short
+    // backoff before failing the recording outright.
+    let upstream = await callProvider()
+    if (!upstream.ok && (upstream.status === 429 || upstream.status >= 500)) {
+      await new Promise((resolve) => setTimeout(resolve, 500))
+      upstream = await callProvider()
     }
     const result = await upstream.json().catch(() => ({}))
     if (!upstream.ok) {
       console.error('[transcribe] provider error', upstream.status, result?.error?.message || '')
-      return send(res, 502, { error: 'Backup transcription service failed.' })
+      const transient = upstream.status === 429 || upstream.status >= 500
+      return send(res, 502, {
+        error: transient
+          ? 'Speech-to-text is busy right now. Please try again in a moment.'
+          : 'Speech-to-text failed. Please try again or type manually.',
+      })
     }
     const text = String(result.text || '').trim()
     if (!text) return send(res, 422, { error: 'No speech could be transcribed.' })
