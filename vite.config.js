@@ -5,10 +5,13 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import translateHandler from './api/translate.js'
 import flightsHandler from './api/flights.js'
+import transcribeHandler from './api/transcribe.js'
 
 const secureTranslationDevPlugin = () => ({
   name: 'secure-translation-dev-api',
   configureServer(server) {
+    server.middlewares.use('/api/transcribe', (req, res) => transcribeHandler(req, res))
+
     server.middlewares.use('/api/flights', (req, res) => {
       const url = new URL(req.url, 'http://localhost')
       req.query = Object.fromEntries(url.searchParams)
