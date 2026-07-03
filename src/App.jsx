@@ -158,7 +158,9 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', darkMode ? 'dark' : 'light')
-    document.body.style.backgroundColor = darkMode ? '#1C0F05' : '#FDF6E9'
+    // Keep Safari overscroll on the current dark app canvas, never the legacy cream theme.
+    document.documentElement.style.backgroundColor = '#07150f'
+    document.body.style.backgroundColor = '#07150f'
   }, [darkMode])
 
   const landmarkColor = darkMode ? '#F4A040' : '#8B4513'
@@ -172,7 +174,7 @@ export default function App() {
       <div className="orb orb-3" />
 
       {/* Bengal landmark silhouettes — decorative, isolated from layout */}
-      <div aria-hidden="true" style={{ contain: 'strict', position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none' }}>
+      <div className="legacy-landmarks" aria-hidden="true" style={{ contain: 'strict', position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none' }}>
         <VictoriaMemorial color={landmarkColor} />
         <HowrahBridge color={landmarkColor} />
         <SundarbansTree color={landmarkColor} />

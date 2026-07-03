@@ -178,7 +178,7 @@ export default function Conversation() {
   }
 
   return (
-    <main className="conversation-page immersive-page" style={{ maxWidth: 800, margin: '0 auto', padding: '0 16px 32px', display: 'flex', flexDirection: 'column', minHeight: 'calc(100vh - 64px)' }}>
+    <main className="conversation-page immersive-page" style={{ maxWidth: 800, margin: '0 auto', padding: '0 16px 32px', display: 'flex', flexDirection: 'column' }}>
       <VaultGuideHeader backTo="/translate" searchTo="/history" searchLabel="Search translation history" />
       <div style={{ textAlign: 'center', marginBottom: 24 }}>
         <h1 className="conv-hero-title">Conversation Mode</h1>
