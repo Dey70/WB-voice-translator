@@ -73,7 +73,7 @@ export default function ConversationMode({ langA: langAProp, langB: langBProp })
     try {
       const translated = await translateText(text, from, to)
       setMessages(prev => prev.map(m => m.id === msgId ? { ...m, translatedText: translated, translating: false } : m))
-      setTimeout(() => speak(translated, to), 300)
+      speak(translated, to)
     } catch {
       setMessages(prev => prev.map(m => m.id === msgId ? { ...m, translatedText: 'Translation failed — check internet', translating: false } : m))
     } finally {
@@ -104,7 +104,7 @@ export default function ConversationMode({ langA: langAProp, langB: langBProp })
   }
 
   const replayMessage = (msg) => {
-    if (msg.translatedText) { stop(); setTimeout(() => speak(msg.translatedText, msg.toLang), 100) }
+    if (msg.translatedText) { stop(); speak(msg.translatedText, msg.toLang) }
   }
 
   const isDisabled = (speaker) => isTranslating || isTranscribing || (isRecording && activeSpeakerId !== speaker)

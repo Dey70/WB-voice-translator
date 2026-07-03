@@ -42,7 +42,7 @@ const parseMultipart = (body, contentType) => {
     if (headerEnd > -1) {
       const headers = part.subarray(0, headerEnd).toString('utf8')
       const data = part.subarray(headerEnd + 4)
-      const disposition = /content-disposition:\s*form-data;[^\r\n]*name="([^"]+)"(?:;\s*filename="([^"]*)")?/i.exec(headers)
+      const disposition = /content-disposition:\s*form-data;\s*name="([^"]+)"(?:;\s*filename="([^"]*)")?/i.exec(headers)
       const mime = /content-type:\s*([^\r\n]+)/i.exec(headers)?.[1]?.trim()
       if (disposition?.[1] === 'audio' && disposition[2]) {
         audio = { data, filename: disposition[2] || 'speech', type: mime || 'application/octet-stream' }
