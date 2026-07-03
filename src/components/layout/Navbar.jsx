@@ -69,16 +69,16 @@ export default function Navbar() {
               <Link key={to} to={to} className={`mobile-tab-link${primary ? ' primary' : ''}`} aria-current={active ? 'page' : undefined} style={{
                 textDecoration: 'none', display: 'flex', flexDirection: 'column',
                 alignItems: 'center', justifyContent: 'center',
-                gap: 3, padding: '10px 0 8px',
+                gap: 2, padding: '6px 0 4px',
                 color: active ? 'var(--accent-secondary)' : 'var(--text-muted)',
               }}>
                 <div className="mobile-tab-icon" style={{
-                  width: 36, height: 28, borderRadius: 10,
+                  width: 32, height: 22, borderRadius: 8,
                   background: active ? 'rgba(200,86,10,0.12)' : 'transparent',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   transition: 'all 0.2s',
                 }}>
-                  <Icon size={20} strokeWidth={active ? 2.5 : 1.8} />
+                  <Icon size={18} strokeWidth={active ? 2.5 : 1.8} />
                 </div>
                 <span style={{
                   fontSize: 10, fontWeight: active ? 600 : 400,
@@ -211,16 +211,16 @@ export default function Navbar() {
                 textDecoration: 'none',
                 display: 'flex', flexDirection: 'column',
                 alignItems: 'center', justifyContent: 'center',
-                gap: 3, padding: '10px 0 8px',
+                gap: 2, padding: '6px 0 4px',
                 color: active ? 'var(--accent-secondary)' : 'var(--text-muted)',
               }}>
                 <div className="mobile-tab-icon" style={{
-                  width: 36, height: 28, borderRadius: 10,
+                  width: 32, height: 22, borderRadius: 8,
                   background: active ? 'rgba(200,86,10,0.12)' : 'transparent',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   transition: 'all 0.2s',
                 }}>
-                  <Icon size={20} strokeWidth={active ? 2.5 : 1.8} />
+                  <Icon size={18} strokeWidth={active ? 2.5 : 1.8} />
                 </div>
                 <span style={{
                   fontSize: 10, fontWeight: active ? 600 : 400,
