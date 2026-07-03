@@ -86,7 +86,7 @@ export default function Translator() {
     else if (isTranscribing) return
     else {
       resetTranscript(); setInputText(''); setOutputText(''); setError(null)
-      startListening(fromLang, setInputText, { targetLanguage: toLang })
+      startListening(fromLang, setInputText, { speakerId: 'main', targetLanguage: toLang, mode: 'normal' })
     }
   }
 

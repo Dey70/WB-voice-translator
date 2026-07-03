@@ -69,6 +69,9 @@ export default async function handler(req, res) {
     }
     const { fields, audio } = parseMultipart(await readBody(req), contentType)
     const language = String(fields.language || '').trim()
+    const speakerId = String(fields.speakerId || 'main').trim()
+    const mode = String(fields.mode || 'normal').trim()
+    const durationMs = Math.max(0, Number(fields.durationMs) || 0)
     if (!audio?.data?.length) return send(res, 400, { error: 'No audio recording was received.' })
     if (!SUPPORTED_LANGUAGES.has(language)) return send(res, 400, { error: 'Unsupported transcription language.' })
 
@@ -102,7 +105,7 @@ export default async function handler(req, res) {
     }
     const text = String(result.text || '').trim()
     if (!text) return send(res, 422, { error: 'No speech could be transcribed.' })
-    return send(res, 200, { text, provider: 'groq', language })
+    return send(res, 200, { text, provider: 'groq', language, speakerId, mode, durationMs })
   } catch (error) {
     console.error('[transcribe] request failed', error?.name, error?.message)
     return send(res, error?.status || (error?.name === 'AbortError' ? 504 : 500), {

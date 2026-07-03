@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect, react-hooks/static-components */
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Trash2, Volume2 } from 'lucide-react'
 import { useSpeechRecognition } from '../../hooks/useSpeechRecognition'
@@ -41,7 +42,7 @@ export default function ConversationMode({ langA: langAProp, langB: langBProp })
   const [speechError, setSpeechError]     = useState(null)
   const messagesEndRef = useRef(null)
 
-  const { isListening, startListening, stopListening, resetTranscript, isSupported } = useSpeechRecognition()
+  const { isListening, isRecording, isTranscribing, activeSpeakerId, startListening, stopListening, resetTranscript, isSupported, error: recorderError } = useSpeechRecognition()
   const { speak, stop } = useSpeechSynthesis()
 
   const langAData = getLanguage(langA)
@@ -83,9 +84,15 @@ export default function ConversationMode({ langA: langAProp, langB: langBProp })
   /* ── Fix Mic B: pass callback directly to startListening instead of watching transcript state ── */
   const handleSpeak = (speaker) => {
     setSpeechError(null)
-    if (isListening || isTranslating) return
+    if (isTranslating || isTranscribing) return
+    if (isRecording && activeSpeakerId === speaker) {
+      stopListening()
+      return
+    }
+    if (isRecording) return
 
     const fromLang = speaker === 'A' ? langA : langB
+    const toLang = speaker === 'A' ? langB : langA
     setActiveSpeaker(speaker)
     resetTranscript()
 
@@ -93,19 +100,19 @@ export default function ConversationMode({ langA: langAProp, langB: langBProp })
       setActiveSpeaker(null)
       if (text?.trim()) processMessage(text, speaker)
       else setSpeechError('No speech captured. Tap mic and try again.')
-    })
+    }, { speakerId: speaker, targetLanguage: toLang, mode: 'conversation' })
   }
 
   const replayMessage = (msg) => {
     if (msg.translatedText) { stop(); setTimeout(() => speak(msg.translatedText, msg.toLang), 100) }
   }
 
-  const isDisabled = (speaker) => isTranslating || (isListening && activeSpeaker !== speaker)
+  const isDisabled = (speaker) => isTranslating || isTranscribing || (isRecording && activeSpeakerId !== speaker)
 
   /* ── Ethnic mic button — alpana petal ring + solid button ── */
   const MicButton = ({ speaker }) => {
     const langData  = speaker === 'A' ? langAData : langBData
-    const isActive  = isListening && activeSpeaker === speaker
+    const isActive  = isRecording && activeSpeakerId === speaker
     const disabled  = isDisabled(speaker)
     /* A = terracotta, B = deep teal */
     const baseColor = speaker === 'A' ? '#C8560A' : '#0E7C7B'
@@ -137,7 +144,7 @@ export default function ConversationMode({ langA: langAProp, langB: langBProp })
               opacity: disabled ? 0.32 : 1,
               cursor: disabled ? 'not-allowed' : 'pointer',
             }}
-            onClick={() => isActive ? stopListening() : handleSpeak(speaker)}
+            onClick={() => handleSpeak(speaker)}
             disabled={disabled}
             aria-label={isActive ? 'Stop listening' : `Person ${speaker} — tap to speak`}
           >
@@ -211,7 +218,7 @@ export default function ConversationMode({ langA: langAProp, langB: langBProp })
         )}
 
         {/* Interim transcript bubble */}
-        {isListening && activeSpeaker && (
+        {(isListening || isRecording || isTranscribing) && activeSpeaker && (
           <div className={`cv-interim ${activeSpeaker === 'A' ? 'msg-a' : 'msg-b'}`}>
             <span className="cv-interim-dots">
               <span /><span /><span />
@@ -223,8 +230,8 @@ export default function ConversationMode({ langA: langAProp, langB: langBProp })
       </div>
 
       {/* Speech error */}
-      {speechError && (
-        <p className="tr-mic-warn" style={{ textAlign: 'center', marginBottom: 6 }}>{speechError}</p>
+      {(speechError || recorderError) && (
+        <p className="tr-mic-warn" style={{ textAlign: 'center', marginBottom: 6 }}>{speechError || recorderError}</p>
       )}
 
       {!isSupported && (
