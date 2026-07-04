@@ -493,3 +493,92 @@
   .tr-topbar { padding-top:24px; }
   .tr-card { padding:18px 20px; }
 }
+
+/* Travel assistant: one-screen layout over the Bishnupur photograph. */
+.assistant-page {
+  height:100dvh;
+  min-height:0;
+  overflow:hidden;
+}
+.assistant-page .pb-bg img { object-position:center center; }
+.assistant-content {
+  height:100dvh;
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  padding-bottom:calc(82px + env(safe-area-inset-bottom,0px));
+}
+.assistant-content .bh-header { flex:0 0 auto; padding-top:10px; margin-bottom:6px; }
+.assistant-guide {
+  flex:0 0 auto;
+  padding:10px 14px 11px!important;
+  margin-top:2px!important;
+  margin-bottom:8px!important;
+  border:1px solid rgba(255,255,255,.16);
+  background:linear-gradient(135deg,rgba(14,90,80,.58),rgba(20,50,70,.55))!important;
+  backdrop-filter:blur(8px);
+}
+.assistant-guide h1 { font-size:18px!important; margin:2px 0!important; line-height:1.15; }
+.assistant-guide p { font-size:11px!important; line-height:1.25!important; }
+.assistant-guide span { font-size:9px!important; }
+.assistant-languages { flex:0 0 auto; margin-bottom:7px!important; flex-wrap:nowrap!important; }
+.assistant-languages button {
+  padding:6px 5px!important;
+  min-height:32px;
+  border-color:rgba(255,255,255,.42)!important;
+  color:#fff!important;
+  text-shadow:0 1px 4px rgba(0,0,0,.5);
+  box-shadow:0 3px 12px rgba(0,0,0,.18);
+}
+.assistant-conversation-heading > span { color:#fff!important; text-shadow:0 1px 5px rgba(0,0,0,.7); }
+.assistant-conversation-heading button {
+  color:#fff!important;
+  border-color:rgba(255,255,255,.42)!important;
+  background:rgba(8,20,28,.64)!important;
+  box-shadow:0 3px 12px rgba(0,0,0,.18);
+}
+.assistant-conversation-heading { flex:0 0 auto; margin-bottom:5px!important; }
+.assistant-chatbox {
+  flex:1 1 auto;
+  min-height:80px;
+  height:auto!important;
+  margin-bottom:0;
+  padding:12px!important;
+  background:rgba(8,15,27,.22)!important;
+  border-color:rgba(255,255,255,.22)!important;
+  box-shadow:none!important;
+  backdrop-filter:blur(3px)!important;
+  overflow-y:auto!important;
+  scrollbar-width:thin;
+}
+.assistant-quick-prompts { flex:0 0 auto; margin-top:7px!important; flex-wrap:nowrap!important; }
+.assistant-quick-prompts button {
+  flex:1;
+  padding:7px 10px!important;
+  border-color:rgba(116,211,198,.58)!important;
+  background:rgba(10,76,70,.72)!important;
+  color:#f7fffd!important;
+  text-shadow:0 1px 4px rgba(0,0,0,.45);
+  box-shadow:0 3px 12px rgba(0,0,0,.2);
+}
+.assistant-quick-prompts button:hover:not(:disabled) {
+  background:rgba(23,105,95,.9)!important;
+  border-color:rgba(160,232,222,.75)!important;
+}
+.assistant-quick-prompts button:disabled { opacity:.55; }
+.assistant-composer { flex:0 0 auto; margin-top:7px!important; }
+.assistant-composer input { padding:9px 12px!important; }
+.assistant-composer .cv-mic-btn { width:42px!important; height:42px!important; }
+.assistant-composer .cv-mic-btn {
+  background:linear-gradient(145deg,#17695f,#238579)!important;
+  box-shadow:0 0 0 7px rgba(35,133,121,.14),0 7px 20px rgba(0,0,0,.28)!important;
+}
+
+@media (max-height:700px) {
+  .assistant-content .bh-header { padding-top:5px; margin-bottom:3px; }
+  .assistant-guide { padding:7px 12px 8px!important; margin-bottom:5px!important; }
+  .assistant-guide p { display:none; }
+  .assistant-languages button { padding:4px!important; min-height:28px; }
+  .assistant-conversation-heading button { padding:4px 8px!important; }
+}

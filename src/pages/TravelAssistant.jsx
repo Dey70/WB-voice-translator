@@ -5,6 +5,7 @@ import WeatherCard from '../components/travel/WeatherCard'
 import RouteCard from '../components/travel/RouteCard'
 import { useSpeechRecognition } from '../hooks/useSpeechRecognition'
 import { getLanguage, LANGUAGES } from '../utils/constants'
+import bishnupurBackground from '../assets/Bishnupur, West Bengal.jpg'
 
 const TAB_LANGUAGES = [...LANGUAGES].sort((a, b) => (a.code === 'en' ? -1 : b.code === 'en' ? 1 : 0))
 
@@ -154,16 +155,17 @@ export default function TravelAssistant() {
   const langData = getLanguage(language)
 
   return (
-    <main className="tr-page">
+    <main className="tr-page assistant-page">
       <div className="pb-bg" aria-hidden="true">
+        <img src={bishnupurBackground} alt="" />
         <div className="pb-bg-overlay pb-bg-overlay--overcast" />
       </div>
 
-      <div className="tr-content">
+      <div className="tr-content assistant-content">
         <VaultGuideHeader backTo="/" />
 
         {/* ── Hero banner ── */}
-        <div style={{
+        <div className="assistant-guide" style={{
           background: 'linear-gradient(135deg, rgba(14,90,80,0.9), rgba(20,50,70,0.9))',
           borderRadius: 16, padding: '18px 18px 20px', marginTop: 10, marginBottom: 14,
           color: '#F4EDE1',
@@ -178,7 +180,7 @@ export default function TravelAssistant() {
         </div>
 
         {/* ── Language tabs ── */}
-        <div style={{ display: 'flex', gap: 6, marginBottom: 14, flexWrap: 'wrap' }}>
+        <div className="assistant-languages" style={{ display: 'flex', gap: 6, marginBottom: 14, flexWrap: 'wrap' }}>
           {TAB_LANGUAGES.map(l => {
             const active = l.code === language
             return (
@@ -188,7 +190,7 @@ export default function TravelAssistant() {
                 style={{
                   flex: '1 1 0', padding: '9px 8px', borderRadius: 10,
                   border: active ? 'none' : '1px solid var(--border)',
-                  background: active ? '#C8560A' : 'transparent',
+                  background: active ? '#17695F' : 'rgba(8,20,28,0.58)',
                   color: active ? '#fff' : 'var(--text-secondary)',
                   fontWeight: 600, fontSize: 13, cursor: 'pointer',
                 }}
@@ -199,7 +201,7 @@ export default function TravelAssistant() {
           })}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+        <div className="assistant-conversation-heading" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
           <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-secondary)' }}>Conversation</span>
           <button
             onClick={resetChat}
@@ -220,7 +222,7 @@ export default function TravelAssistant() {
         </div>
 
         <div
-          className="tr-card"
+          className="tr-card assistant-chatbox"
           style={{
             display: 'flex', flexDirection: 'column', gap: 12, padding: 16,
             height: 'clamp(280px, 46vh, 460px)', overflowY: 'auto', WebkitOverflowScrolling: 'touch',
@@ -252,7 +254,7 @@ export default function TravelAssistant() {
               <div key={msg.id} style={{
                 alignSelf: msg.role === 'user' ? 'flex-end' : 'flex-start',
                 maxWidth: '85%',
-                background: msg.role === 'user' ? 'rgba(200,86,10,0.16)' : 'rgba(255,255,255,0.06)',
+                background: msg.role === 'user' ? 'rgba(23,105,95,0.32)' : 'rgba(255,255,255,0.09)',
                 border: '1px solid var(--border)',
                 borderRadius: 12,
                 padding: '8px 12px',
@@ -300,7 +302,7 @@ export default function TravelAssistant() {
         {speechError && <p className="tr-mic-warn" style={{ textAlign: 'center', marginTop: 8 }}>{speechError}</p>}
 
         {!trip && (
-          <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+          <div className="assistant-quick-prompts" style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
             <button
               onClick={() => sendMessage(QUICK_PROMPTS[language]?.weather || QUICK_PROMPTS.en.weather)}
               disabled={busy}
@@ -318,12 +320,12 @@ export default function TravelAssistant() {
           </div>
         )}
 
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 14 }}>
+        <div className="assistant-composer" style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 14 }}>
           <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            {!micActive && isSupported && <AlpanaPetals color1="#C8560A" color2="#C8960C" size={70} />}
+            {!micActive && isSupported && <AlpanaPetals color1="#2D998B" color2="#D5B56B" size={70} />}
             <button
               className={`cv-mic-btn ${micActive ? 'active' : ''}`}
-              style={{ '--mc': '#C8560A', width: 48, height: 48, opacity: !isSupported ? 0.45 : 1, cursor: !isSupported ? 'not-allowed' : 'pointer' }}
+              style={{ '--mc': '#17695F', width: 48, height: 48, opacity: !isSupported ? 0.45 : 1, cursor: !isSupported ? 'not-allowed' : 'pointer' }}
               onClick={handleMicClick}
               disabled={!isSupported || isTranscribing || busy}
               aria-label={micActive ? 'Stop voice input' : 'Start voice input'}
@@ -334,7 +336,7 @@ export default function TravelAssistant() {
                   stroke="white" strokeWidth="2" strokeLinecap="round" fill="none" strokeOpacity="0.9" />
                 <line x1="13" y1="26" x2="13" y2="31" stroke="white" strokeWidth="2" strokeLinecap="round" strokeOpacity="0.8" />
                 <line x1="8" y1="31" x2="18" y2="31" stroke="white" strokeWidth="2" strokeLinecap="round" strokeOpacity="0.8" />
-                <circle cx="13" cy="9" r="2" fill="#C8560A" />
+                <circle cx="13" cy="9" r="2" fill="#17695F" />
               </svg>
             </button>
           </div>
@@ -359,7 +361,7 @@ export default function TravelAssistant() {
             aria-label="Send"
             style={{
               width: 44, height: 44, borderRadius: 10, border: 'none',
-              background: '#C8560A', color: 'white', display: 'flex',
+              background: '#17695F', color: 'white', display: 'flex',
               alignItems: 'center', justifyContent: 'center',
               cursor: busy || !inputText.trim() ? 'not-allowed' : 'pointer',
               opacity: busy || !inputText.trim() ? 0.5 : 1,
@@ -381,7 +383,7 @@ export default function TravelAssistant() {
 const actionButtonStyle = {
   display: 'flex', alignItems: 'center', gap: 8,
   padding: '10px 16px', borderRadius: 10,
-  border: '1px solid var(--border)', background: 'rgba(200,86,10,0.12)',
+  border: '1px solid var(--border)', background: 'rgba(23,105,95,0.28)',
   color: 'var(--text-primary)', fontSize: 14, fontWeight: 600,
   cursor: 'pointer',
 }

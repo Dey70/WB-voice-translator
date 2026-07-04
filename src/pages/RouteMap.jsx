@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { GoogleMap, Marker, Polyline, useJsApiLoader } from '@react-google-maps/api'
-import { Link } from 'react-router-dom'
-import { AlertTriangle, BookOpen, ChevronDown, Landmark, LocateFixed, MapPin, MapPinned, Mic, Navigation, RefreshCw, Search, Train, X } from 'lucide-react'
+import { AlertTriangle, ChevronDown, LocateFixed, MapPin, Navigation, RefreshCw, Search, X } from 'lucide-react'
 import { destinationAccessType, ROUTE_MAP_DESTINATIONS } from '../data/routeMapDestinations'
-import dowhillChurchBg from '../assets/Dowhill Church, Kurseong.jpg'
+import darjeelingBackground from '../assets/Darjeeling2.jpg'
 import '../styles/route-map.css'
 import VaultGuideHeader from '../components/layout/VaultGuideHeader'
 
@@ -32,6 +31,7 @@ function MapCanvas({ origin, destination, encodedPolyline, onMapClick, onReady, 
   const { isLoaded, loadError } = useJsApiLoader({ googleMapsApiKey: MAPS_KEY, libraries: MAP_LIBRARIES })
   const [searchText, setSearchText] = useState('')
   const [searchMessage, setSearchMessage] = useState('')
+  const mapRef = useRef(null)
 
   useEffect(() => {
     if (loadError) onFailure()
@@ -45,6 +45,21 @@ function MapCanvas({ origin, destination, encodedPolyline, onMapClick, onReady, 
       return []
     }
   }, [encodedPolyline, isLoaded])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !window.google?.maps || !origin) return
+    if (!destination) {
+      map.setCenter(origin)
+      map.setZoom(10)
+      return
+    }
+    const bounds = new window.google.maps.LatLngBounds()
+    bounds.extend(origin)
+    bounds.extend(destination.coordinates)
+    routePath.forEach(point => bounds.extend(point))
+    map.fitBounds(bounds, 48)
+  }, [destination, origin, routePath])
 
   if (!isLoaded) return <div className="rm-map-loading">Loading North Bengal map…</div>
   const applyPlaceResult = (place, typedName) => {
@@ -116,24 +131,57 @@ function MapCanvas({ origin, destination, encodedPolyline, onMapClick, onReady, 
       <button type="submit">Go</button></form>
     {searchMessage && <div className="rm-search-message" role="status">{searchMessage}</div>}
     <GoogleMap
-      key={destination?.id || 'no-destination'}
       mapContainerClassName="rm-google-map"
-      center={SILIGURI}
-      zoom={9}
-      onLoad={onReady}
+      center={origin || SILIGURI}
+      zoom={10}
+      onLoad={(map) => { mapRef.current = map; onReady() }}
+      onUnmount={() => { mapRef.current = null }}
       onClick={(event) => onMapClick({ lat: event.latLng.lat(), lng: event.latLng.lng() })}
       options={{ streetViewControl: false, mapTypeControl: false, fullscreenControl: false, styles: DARK_MAP_STYLES, backgroundColor: '#172343' }}
     >
-      <Marker position={origin} label="A" title="Starting point" />
+      {origin && <Marker position={origin} label="A" title="Starting point" />}
       {destination && <Marker position={destination.coordinates} label="B" title={destination.name} />}
-      {routePath.length > 0 && <Polyline path={routePath} options={{ strokeColor: '#C8560A', strokeWeight: 5, strokeOpacity: 0.9 }} />}
+      {routePath.length > 0 && <Polyline path={routePath} options={{ strokeColor: '#4D8DFF', strokeWeight: 5, strokeOpacity: 0.95 }} />}
     </GoogleMap>
   </>
 }
 
+function EmbeddedMap({ origin, destination, onSelectDestination }) {
+  const [searchText, setSearchText] = useState('')
+  const safeOrigin = origin || SILIGURI
+  const mapCenter = destination
+    ? `${(safeOrigin.lat + destination.coordinates.lat) / 2},${(safeOrigin.lng + destination.coordinates.lng) / 2}`
+    : `${safeOrigin.lat},${safeOrigin.lng}`
+  const mapUrl = `https://www.google.com/maps?q=${mapCenter}&z=10&output=embed`
+
+  const submitSearch = (event) => {
+    event.preventDefault()
+    const query = searchText.trim().toLocaleLowerCase()
+    if (!query) return
+    const selected = ROUTE_MAP_DESTINATIONS.find(item => item.name.toLocaleLowerCase().includes(query) || query.includes(item.name.toLocaleLowerCase()))
+    if (selected) onSelectDestination(selected)
+  }
+
+  return (
+    <div className="rm-embedded-map">
+      <form className="rm-place-search" onSubmit={submitSearch}><Search size={15} />
+        <input value={searchText} onChange={event => setSearchText(event.target.value)} type="search" placeholder="Type any destination" aria-label="Type any destination" />
+        <button type="submit">Go</button>
+      </form>
+      <iframe
+        title={destination ? `Map of ${destination.name}` : 'Map of Siliguri and North Bengal'}
+        src={mapUrl}
+        loading="eager"
+        referrerPolicy="no-referrer-when-downgrade"
+        allowFullScreen
+      />
+    </div>
+  )
+}
+
 export default function RouteMap() {
-  const [origin, setOrigin] = useState(SILIGURI)
-  const [originLabel, setOriginLabel] = useState('Siliguri (temporary starting point)')
+  const [origin, setOrigin] = useState(null)
+  const [originLabel, setOriginLabel] = useState('Finding your location')
   const [manualMode, setManualMode] = useState(false)
   const [locationNote, setLocationNote] = useState('Finding your location…')
   const [destination, setDestination] = useState(null)
@@ -142,7 +190,6 @@ export default function RouteMap() {
   const [loadingRoute, setLoadingRoute] = useState(false)
   const [mapFailed, setMapFailed] = useState(!MAPS_KEY)
   const [mapReady, setMapReady] = useState(false)
-  const [originSearchName, setOriginSearchName] = useState('Siliguri, West Bengal, India')
   const [destinationsOpen, setDestinationsOpen] = useState(false)
 
   const requestLocation = useCallback(() => {
@@ -156,7 +203,6 @@ export default function RouteMap() {
       const point = { lat: position.coords.latitude, lng: position.coords.longitude }
       setOrigin(point)
       setOriginLabel('Your location')
-      setOriginSearchName('')
       setManualMode(false)
       const stale = Date.now() - position.timestamp > 5 * 60 * 1000
       setLocationNote(stale ? 'Using your last-known location; it may not be current.' : 'Using your current location.')
@@ -169,7 +215,6 @@ export default function RouteMap() {
       navigator.geolocation.getCurrentPosition((position) => {
         setOrigin({ lat: position.coords.latitude, lng: position.coords.longitude })
         setOriginLabel('Approximate network location')
-        setOriginSearchName('')
         setManualMode(false)
         setLocationNote('Using an approximate network location.')
       }, () => {
@@ -184,10 +229,6 @@ export default function RouteMap() {
     return () => clearTimeout(timer)
   }, [requestLocation])
   useEffect(() => {
-    document.body.classList.add('route-map-active')
-    return () => document.body.classList.remove('route-map-active')
-  }, [])
-  useEffect(() => {
     if (mapReady || mapFailed) return undefined
     const timer = setTimeout(() => setMapFailed(true), 12000)
     return () => clearTimeout(timer)
@@ -196,58 +237,60 @@ export default function RouteMap() {
   const chooseOrigin = (hub) => {
     setOrigin(hub.point)
     setOriginLabel(hub.name)
-    setOriginSearchName(`${hub.name}, West Bengal, India`)
     setLocationNote(`Starting from ${hub.name}.`)
-    setRoute(null)
-    setRouteError('')
   }
 
-  const resolvePlaceId = useCallback((query) => new Promise((resolve) => {
-    if (!mapReady || !window.google?.maps?.Geocoder || !query) return resolve(null)
-    const geocoder = new window.google.maps.Geocoder()
-    geocoder.geocode({ address: query, componentRestrictions: { country: 'IN' } }, (results, status) => {
-      resolve(status === 'OK' ? results?.[0]?.place_id || null : null)
-    })
-  }), [mapReady])
-
-  const chooseDestination = async (selected) => {
+  const handleDestinationSelect = useCallback((selected) => {
     setDestination(selected)
     setRoute(null)
     setRouteError('')
-    setLoadingRoute(true)
-    try {
-      const [originPlaceId, destinationPlaceId] = await Promise.all([
-        resolvePlaceId(originSearchName),
-        selected.googlePlaceId ? Promise.resolve(selected.googlePlaceId) : resolvePlaceId(`${selected.name}, ${selected.district}, West Bengal, India`),
-      ])
+  }, [])
+
+  useEffect(() => {
+    if (!origin || !destination?.coordinates) return undefined
+    const controller = new AbortController()
+    const calculateRoute = async () => {
+      setRoute(null)
+      setRouteError('')
+      setLoadingRoute(true)
+      try {
       const routeEndpoint = import.meta.env.DEV ? '/route-api' : `${API_BASE_URL}/api/route`
       const response = await fetch(routeEndpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           originLat: origin.lat,
           originLng: origin.lng,
-          destinationLat: selected.coordinates.lat,
-          destinationLng: selected.coordinates.lng,
-          destinationAccessType: destinationAccessType(selected),
-          ...(originPlaceId ? { originPlaceId } : {}),
-          ...(destinationPlaceId ? { destinationPlaceId } : {}),
+          destinationLat: destination.coordinates.lat,
+          destinationLng: destination.coordinates.lng,
+          destinationAccessType: destinationAccessType(destination),
         }),
       })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'Route calculation failed')
+      if (data.source === 'degraded' || (data.source !== 'static' && !data.polyline)) {
+        throw new Error('A real road route is unavailable right now. Please retry when live routing is available.')
+      }
       setRoute(data)
     } catch (error) {
+      if (error.name === 'AbortError') return
       const unreachable = !navigator.onLine || error instanceof TypeError || error.message === 'Failed to fetch'
       setRouteError(unreachable ? "You're offline — reconnect to calculate a live route." : error.message)
     } finally {
-      setLoadingRoute(false)
+      if (!controller.signal.aborted) setLoadingRoute(false)
+      }
     }
-  }
+    calculateRoute()
+    return () => controller.abort()
+  }, [destination, origin])
 
   return (
     <main className="rm-page">
-      <div className="rm-page-bg" aria-hidden="true"><img src={dowhillChurchBg} alt="" /><div /></div>
+      <div className="rm-page-bg pb-bg" aria-hidden="true">
+        <img src={darjeelingBackground} alt="" />
+        <div className="pb-bg-overlay pb-bg-overlay--overcast" />
+      </div>
       <div className="rm-shell">
         <VaultGuideHeader backTo="/places" searchLabel="Choose a destination" onSearch={() => setDestinationsOpen(true)} />
         <header className="rm-hero">
@@ -266,12 +309,7 @@ export default function RouteMap() {
 
         <section className="rm-map-card">
           {mapFailed ? (
-            <div className="rm-map-fallback">
-              <AlertTriangle size={22} />
-              <h2>Map unavailable</h2>
-              <p>You can still choose a destination from this list.</p>
-              {ROUTE_MAP_DESTINATIONS.map(item => <button key={item.id} onClick={() => chooseDestination(item)}><span>{item.name}</span><small>{item.district} district</small></button>)}
-            </div>
+            <EmbeddedMap origin={origin} destination={destination} onSelectDestination={handleDestinationSelect} />
           ) : (
             <MapCanvas
               origin={origin}
@@ -279,14 +317,14 @@ export default function RouteMap() {
               encodedPolyline={route?.polyline}
               onReady={() => setMapReady(true)}
               onFailure={() => setMapFailed(true)}
-              onSearchedDestination={chooseDestination}
+              onSearchedDestination={handleDestinationSelect}
               knownDestinations={ROUTE_MAP_DESTINATIONS}
-              onMapClick={(point) => { setOrigin(point); setOriginLabel('Point selected on map'); setOriginSearchName(''); setLocationNote('Manual starting point selected.'); setManualMode(true); setRoute(null); setRouteError('') }}
+              onMapClick={(point) => { setOrigin(point); setOriginLabel('Point selected on map'); setLocationNote('Manual starting point selected.'); setManualMode(true) }}
             />
           )}
         </section>
 
-        {!mapFailed && <button className="rm-open-destinations" onClick={() => setDestinationsOpen(true)}>
+        {!destination && <button className="rm-open-destinations" onClick={() => setDestinationsOpen(true)}>
           <span><small>Prefer not to type?</small><strong>{destination ? destination.name : 'Where are you going?'}</strong><em>Tap to choose a popular destination</em></span><ChevronDown size={19} />
         </button>}
 
@@ -295,7 +333,7 @@ export default function RouteMap() {
             <header><div><small>Popular North Bengal places</small><h2>Where are you going?</h2><p>If you do not want to type, choose any location below.</p></div><button onClick={() => setDestinationsOpen(false)} aria-label="Close destination picker"><X size={18} /></button></header>
             <div className="rm-destinations">
               {ROUTE_MAP_DESTINATIONS.map(item => (
-                <button key={item.id} className={destination?.id === item.id ? 'active' : ''} onClick={() => { chooseDestination(item); setDestinationsOpen(false) }}>
+                <button key={item.id} className={destination?.id === item.id ? 'active' : ''} onClick={() => { handleDestinationSelect(item); setDestinationsOpen(false) }}>
                   <span className={`rm-destination-icon ${destinationAccessType(item) === 'trek_only' ? 'trek' : ''}`}><MapPin size={16} /></span><span><strong>{item.name}</strong><small>{item.district} · {destinationAccessType(item) === 'trek_only' ? 'Trek only' : 'Road accessible'}{destination?.id === item.id ? ' · Selected' : ''}</small></span><Navigation size={15} />
                 </button>
               ))}
@@ -310,17 +348,10 @@ export default function RouteMap() {
           {route.source === 'static' ? (
             <><h2>{route.message}</h2><dl><div><dt>Nearest road point</dt><dd>{destination.nearest}</dd></div><div><dt>Best time</dt><dd>{destination.bestTime}</dd></div><div><dt>Stay</dt><dd>{destination.stay}</dd></div><div><dt>Permit</dt><dd>{destination.permit}</dd></div></dl></>
           ) : (
-            <><h2>{destination.name}</h2><div className="rm-metrics"><div><strong>{route.distanceKm} km</strong><span>Distance</span></div><div><strong>{route.durationText}</strong><span>Est. drive</span></div></div><div className="rm-result-tags"><span>Road accessible</span><span>Mountain road</span></div>{route.message && <p>{route.message}</p>}<p className="rm-route-note">Route shown is indicative. Mountain roads may close due to landslides or weather — check conditions before travel.</p></>
+            <><h2>{originLabel} → {destination.name}</h2><div className="rm-metrics"><div><strong>{route.distanceKm} km</strong><span>Distance</span></div><div><strong>{route.durationText}</strong><span>Drive time</span></div></div>{route.message && <p>{route.message}</p>}<p className="rm-route-note">Route shown is indicative. Mountain roads may close due to landslides or weather — check conditions before travel.</p></>
           )}
         </section>}
       </div>
-      <nav className="rm-bottom-nav" aria-label="Main navigation">
-        <Link to="/travel-info"><Train size={19} /><span>Travel Info</span></Link>
-        <Link to="/phrases"><BookOpen size={19} /><span>Phrases</span></Link>
-        <Link to="/translate" className="primary"><span className="rm-bottom-primary"><Mic size={22} /></span><span>Translate</span></Link>
-        <Link to="/places" className="active" aria-current="page"><MapPinned size={20} /><span>Explore</span></Link>
-        <Link to="/guide"><Landmark size={20} /><span>Guide</span></Link>
-      </nav>
     </main>
   )
 }
