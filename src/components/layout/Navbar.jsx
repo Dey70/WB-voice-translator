@@ -1,24 +1,25 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { Mic, Bookmark, Home, Sun, Moon, Menu, X, MessageSquare, BookOpen, MapPinned, ShieldAlert, History, HeartHandshake, Landmark, Train } from 'lucide-react'
+import { Mic, Bookmark, Home, Sun, Moon, Menu, X, MessageSquare, BookOpen, MapPinned, ShieldAlert, History, HeartHandshake, Landmark, Train, Compass } from 'lucide-react'
 import { useAppStore } from '../../store/appStore'
 
 const navItems = [
-  { to: '/',            icon: Home,     label: 'Home'         },
-  { to: '/translate',   icon: Mic,      label: 'Translate'    },
-  { to: '/travel-info', icon: Train,    label: 'Travel Info'  },
-  { to: '/collections', icon: Bookmark, label: 'Collections', mobileLabel: 'Saved' },
+  { to: '/',                 icon: Home,     label: 'Home'         },
+  { to: '/travel-assistant', icon: Compass,  label: 'Assistant'    },
+  { to: '/travel-info',      icon: Train,    label: 'Travel Info'  },
+  { to: '/collections',      icon: Bookmark, label: 'Collections', mobileLabel: 'Saved' },
 ]
 
 const mobileNavItems = [
-  { to: '/travel-info', icon: Train,    label: 'Travel Info' },
-  { to: '/phrases',     icon: BookOpen, label: 'Phrases' },
-  { to: '/translate',   icon: Mic,      label: 'Translate', primary: true },
-  { to: '/places',      icon: MapPinned,label: 'Explore' },
-  { to: '/guide',       icon: Landmark, label: 'Guide' },
+  { to: '/travel-info',      icon: Train,    label: 'Travel Info' },
+  { to: '/phrases',          icon: BookOpen, label: 'Phrases' },
+  { to: '/travel-assistant', icon: Compass,  label: 'Assistant', primary: true },
+  { to: '/places',           icon: MapPinned,label: 'Explore' },
+  { to: '/guide',            icon: Landmark, label: 'Guide' },
 ]
 
 const moreItems = [
+  { to: '/translate', icon: Mic, label: 'Translate', detail: 'Text and voice translation' },
   { to: '/conversation', icon: MessageSquare, label: 'Conversation', detail: 'Two-person voice translation' },
   { to: '/phrases', icon: BookOpen, label: 'Phrasebook', detail: 'Useful phrases available offline' },
   { to: '/travel-info', icon: Train, label: 'Travel information', detail: 'Trains, buses, flights & hotels' },
@@ -143,13 +144,17 @@ export default function Navbar() {
                   ? 'Guide'
                   : location.pathname === '/travel-info'
                     ? 'Travel Information'
-                    : location.pathname === '/culture' || location.pathname.startsWith('/places')
-                      ? 'Explore'
-                      : location.pathname === '/phrases'
-                        ? 'Phrasebook'
-                        : location.pathname === '/emergency'
-                          ? 'Emergency'
-                          : navItems.find(n => n.to === location.pathname)?.label || 'KothaSetu'}
+                    : location.pathname === '/travel-assistant'
+                      ? 'Travel Assistant'
+                      : location.pathname === '/translate'
+                        ? 'Translate'
+                        : location.pathname === '/culture' || location.pathname.startsWith('/places')
+                          ? 'Explore'
+                          : location.pathname === '/phrases'
+                            ? 'Phrasebook'
+                            : location.pathname === '/emergency'
+                              ? 'Emergency'
+                              : navItems.find(n => n.to === location.pathname)?.label || 'KothaSetu'}
             </span>
           </div>
 

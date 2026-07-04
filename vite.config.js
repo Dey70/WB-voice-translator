@@ -113,6 +113,9 @@ export default defineConfig(({ mode }) => {
         '/api/flights-info': {
           target: 'http://localhost:3001',
         },
+        '/api/travel': {
+          target: 'http://localhost:3001',
+        },
         '/route-api': {
           target: 'http://localhost:3001',
           rewrite: () => '/api/route',

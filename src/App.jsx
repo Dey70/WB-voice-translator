@@ -19,6 +19,7 @@ const CulturalGuide = lazy(() => import('./pages/CulturalGuide'))
 const Collections   = lazy(() => import('./pages/Collections'))
 const Guide         = lazy(() => import('./pages/Guide'))
 const TravelInfo    = lazy(() => import('./pages/TravelInfo'))
+const TravelAssistant = lazy(() => import('./pages/TravelAssistant'))
 const FoodGuide     = lazy(() => import('./pages/FoodGuide'))
 const RouteMap      = lazy(() => import('./pages/RouteMap'))
 
@@ -52,6 +53,7 @@ function AnimatedRoutes() {
         <Route path="/collections"   element={<Collections />} />
         <Route path="/guide"         element={<Guide />} />
         <Route path="/travel-info"   element={<TravelInfo />} />
+        <Route path="/travel-assistant" element={<TravelAssistant />} />
       </Routes>
     </div>
   )
