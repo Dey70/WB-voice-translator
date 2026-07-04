@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { CloudSun, Route as RouteIcon, Send, Loader2, RotateCcw } from 'lucide-react'
 import VaultGuideHeader from '../components/layout/VaultGuideHeader'
+import WeatherCard from '../components/travel/WeatherCard'
+import RouteCard from '../components/travel/RouteCard'
 import { useSpeechRecognition } from '../hooks/useSpeechRecognition'
 import { getLanguage, LANGUAGES } from '../utils/constants'
 
@@ -77,7 +79,11 @@ export default function TravelAssistant() {
   }, [messages, trip, loadingAction])
 
   const addMessage = useCallback((role, text) => {
-    setMessages(prev => [...prev, { id: Date.now() + Math.random(), role, text }])
+    setMessages(prev => [...prev, { id: Date.now() + Math.random(), role, kind: 'text', text }])
+  }, [])
+
+  const addResultCard = useCallback((action, data, explanation) => {
+    setMessages(prev => [...prev, { id: Date.now() + Math.random(), role: 'assistant', kind: action, data, explanation }])
   }, [])
 
   const sendMessage = useCallback(async (text) => {
@@ -98,14 +104,14 @@ export default function TravelAssistant() {
         setTrip(result.trip)
         setActions(result.actions || [])
       } else if (result.type === 'result') {
-        addMessage('assistant', result.explanation || JSON.stringify(result.data))
+        addResultCard(result.action, result.data, result.explanation)
       }
     } catch (err) {
       addMessage('assistant', err.message || 'Something went wrong. Please try again.')
     } finally {
       setBusy(false)
     }
-  }, [busy, sessionId, addMessage])
+  }, [busy, sessionId, addMessage, addResultCard])
 
   const runAction = useCallback(async (action) => {
     if (loadingAction) return
@@ -114,7 +120,7 @@ export default function TravelAssistant() {
       const result = await postTravel('action', { session_id: sessionId, action })
       if (result.language) setLanguage(result.language)
       if (result.type === 'result') {
-        addMessage('assistant', result.explanation || JSON.stringify(result.data))
+        addResultCard(result.action, result.data, result.explanation)
       } else {
         addMessage('assistant', result.message || 'Something went wrong. Please try again.')
       }
@@ -123,7 +129,7 @@ export default function TravelAssistant() {
     } finally {
       setLoadingAction(null)
     }
-  }, [loadingAction, sessionId, addMessage])
+  }, [loadingAction, sessionId, addMessage, addResultCard])
 
   const resetChat = useCallback(() => {
     if (isListening || isRecording) stopListening()
@@ -227,19 +233,35 @@ export default function TravelAssistant() {
             </p>
           )}
 
-          {messages.map(msg => (
-            <div key={msg.id} style={{
-              alignSelf: msg.role === 'user' ? 'flex-end' : 'flex-start',
-              maxWidth: '85%',
-              background: msg.role === 'user' ? 'rgba(200,86,10,0.16)' : 'rgba(255,255,255,0.06)',
-              border: '1px solid var(--border)',
-              borderRadius: 12,
-              padding: '8px 12px',
-              color: 'var(--text-primary)',
-            }}>
-              {msg.text}
-            </div>
-          ))}
+          {messages.map(msg => {
+            if (msg.kind === 'weather') {
+              return (
+                <div key={msg.id} style={{ alignSelf: 'flex-start' }}>
+                  <WeatherCard data={msg.data} explanation={msg.explanation} language={language} />
+                </div>
+              )
+            }
+            if (msg.kind === 'route') {
+              return (
+                <div key={msg.id} style={{ alignSelf: 'flex-start' }}>
+                  <RouteCard data={msg.data} explanation={msg.explanation} language={language} />
+                </div>
+              )
+            }
+            return (
+              <div key={msg.id} style={{
+                alignSelf: msg.role === 'user' ? 'flex-end' : 'flex-start',
+                maxWidth: '85%',
+                background: msg.role === 'user' ? 'rgba(200,86,10,0.16)' : 'rgba(255,255,255,0.06)',
+                border: '1px solid var(--border)',
+                borderRadius: 12,
+                padding: '8px 12px',
+                color: 'var(--text-primary)',
+              }}>
+                {msg.text}
+              </div>
+            )
+          })}
 
           {trip && (
             <div style={{ border: '1px solid var(--border)', borderRadius: 14, padding: 16, textAlign: 'center' }}>
