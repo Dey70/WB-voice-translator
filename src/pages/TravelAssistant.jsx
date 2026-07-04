@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
-import { CloudSun, Route as RouteIcon, Send, Loader2 } from 'lucide-react'
+import { CloudSun, Route as RouteIcon, Send, Loader2, RotateCcw } from 'lucide-react'
 import VaultGuideHeader from '../components/layout/VaultGuideHeader'
 import { useSpeechRecognition } from '../hooks/useSpeechRecognition'
 import { getLanguage, LANGUAGES } from '../utils/constants'
@@ -57,8 +57,10 @@ async function postTravel(path, body) {
   return data
 }
 
+const makeSessionId = () => `trip_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+
 export default function TravelAssistant() {
-  const [sessionId] = useState(() => `trip_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`)
+  const [sessionId, setSessionId] = useState(makeSessionId)
   const [messages, setMessages] = useState([])
   const [inputText, setInputText] = useState('')
   const [language, setLanguage] = useState('en')
@@ -123,6 +125,18 @@ export default function TravelAssistant() {
     }
   }, [loadingAction, sessionId, addMessage])
 
+  const resetChat = useCallback(() => {
+    if (isListening || isRecording) stopListening()
+    resetTranscript()
+    setMessages([])
+    setInputText('')
+    setTrip(null)
+    setActions([])
+    setLoadingAction(null)
+    setBusy(false)
+    setSessionId(makeSessionId())
+  }, [isListening, isRecording, stopListening, resetTranscript])
+
   const handleMicClick = () => {
     if (isListening || isRecording) { stopListening(); return }
     if (isTranscribing) return
@@ -177,6 +191,26 @@ export default function TravelAssistant() {
               </button>
             )
           })}
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+          <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-secondary)' }}>Conversation</span>
+          <button
+            onClick={resetChat}
+            disabled={busy || Boolean(loadingAction)}
+            aria-label="Start a new conversation"
+            title="Start a new conversation"
+            style={{
+              display: 'flex', alignItems: 'center', gap: 6,
+              padding: '6px 10px', borderRadius: 8,
+              border: '1px solid var(--border)', background: 'transparent',
+              color: 'var(--text-secondary)', fontSize: 12, fontWeight: 600,
+              cursor: busy || loadingAction ? 'not-allowed' : 'pointer',
+              opacity: busy || loadingAction ? 0.5 : 1,
+            }}
+          >
+            <RotateCcw size={13} /> New chat
+          </button>
         </div>
 
         <div
