@@ -26,7 +26,7 @@ const STREAK = 4
 const STREAK_TOTAL = 5
 
 const bioCategories = [
-  { icon: ScrollText, label: 'Stories', to: '/culture',        active: true  },
+  { icon: ScrollText, label: 'Stories', to: '/stories/buxa',   active: true  },
   { icon: Lightbulb,  label: 'Facts',   to: '/discover',       active: true  },
   { icon: Newspaper,  label: 'News',    to: '/places/seasons', active: false },
   { icon: Library,    label: 'Books',   to: '/phrases',        active: false },
