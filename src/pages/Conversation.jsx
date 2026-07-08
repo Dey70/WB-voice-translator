@@ -18,7 +18,7 @@ export default function Conversation() {
   const activeSpeakerRef = useRef(null)
   const messagesEndRef = useRef(null)
 
-  const { transcript, interimText, isListening, startListening, stopListening, resetTranscript, isSupported, error: speechError } = useSpeechRecognition()
+  const { isListening, isRecording, isTranscribing, activeSpeakerId, startListening, stopListening, resetTranscript, isSupported, error: speechError } = useSpeechRecognition()
   const { speak, isSpeaking, stop } = useSpeechSynthesis()
 
   const langAData = getLanguage(langA)
@@ -29,15 +29,20 @@ export default function Conversation() {
   }, [messages])
 
   const handleSpeak = (speaker) => {
-    if (isListening || isTranslating) {
+    if (isRecording && activeSpeakerId === speaker) {
       stopListening()
       return
     }
+    if (isRecording || isTranscribing || isTranslating) return
     const fromLang = speaker === 'A' ? langA : langB
+    const toLang = speaker === 'A' ? langB : langA
     activeSpeakerRef.current = speaker
     setActiveSpeaker(speaker)
     resetTranscript()
-    startListening(fromLang)
+    startListening(fromLang, (text) => {
+      activeSpeakerRef.current = null
+      processMessage(text, speaker)
+    }, { speakerId: speaker, targetLanguage: toLang, mode: 'conversation' })
   }
 
   const processMessage = useCallback(async (text, speaker) => {
@@ -71,14 +76,6 @@ export default function Conversation() {
     }
   }, [langA, langB, speak])
 
-  useEffect(() => {
-    if (!isListening && transcript && activeSpeakerRef.current) {
-      const speaker = activeSpeakerRef.current
-      activeSpeakerRef.current = null
-      processMessage(transcript, speaker)
-    }
-  }, [isListening, processMessage, transcript])
-
   const replayMessage = (msg) => {
     if (msg.translatedText) { stop(); setTimeout(() => speak(msg.translatedText, msg.toLang), 100) }
   }
@@ -86,10 +83,10 @@ export default function Conversation() {
   const clearConversation = () => setMessages([])
 
   const isButtonDisabled = (speaker) =>
-    isTranslating || (isListening && activeSpeaker !== speaker)
+    isTranslating || isTranscribing || (isRecording && activeSpeakerId !== speaker)
 
   const renderMicButton = (speaker, langData) => {
-    const active = isListening && activeSpeaker === speaker
+    const active = isRecording && activeSpeakerId === speaker
     const disabled = isButtonDisabled(speaker)
     // Person A = saffron/marigold side, Person B = teal/pine side
     const idleGradient = speaker === 'A'
@@ -200,8 +197,10 @@ export default function Conversation() {
       </div>
 
       <p className="conversation-instruction" aria-live="polite">
-        {isListening
-          ? `Listening to Person ${activeSpeaker}. Tap again when finished.`
+        {isRecording
+          ? `Recording Person ${activeSpeaker}. Tap again when finished.`
+          : isTranscribing
+            ? 'Transcribing speech...'
           : isTranslating
             ? 'Translating the message...'
             : 'Choose the speaker, tap their microphone once, and speak naturally.'}
@@ -272,7 +271,7 @@ export default function Conversation() {
           )
         })}
 
-        {isListening && interimText && (
+        {isListening && (
           <div style={{
             padding: '10px 16px',
             background: 'rgba(108,99,255,0.05)',
@@ -282,7 +281,7 @@ export default function Conversation() {
             alignSelf: activeSpeaker === 'A' ? 'flex-start' : 'flex-end',
             maxWidth: '80%',
           }}>
-            {interimText}
+            Listening…
           </div>
         )}
 

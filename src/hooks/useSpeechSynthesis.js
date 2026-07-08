@@ -131,8 +131,11 @@ function findVoice(langCode, voices) {
   const base    = codes[0].split('-')[0].toLowerCase()
   const partial = voices.find((v) => v.lang.toLowerCase().split('-')[0] === base)
   if (partial) return { voice: partial, lang: partial.lang }
-  // Do not force an unrelated voice. Leaving `voice` unset while preserving
-  // the requested language lets the browser/OS choose its own suitable voice.
+  // No installed voice matches this language at all. Leaving `voice` unset
+  // and `lang` set to an unmatched code produces dead air on Chrome/WebKit —
+  // they still fire onstart/onend but never emit audio. Fall back to any
+  // available voice so something audible plays instead of silence.
+  if (voices.length) return { voice: voices[0], lang: voices[0].lang }
   return { voice: null, lang: codes[0] }
 }
 
@@ -211,9 +214,11 @@ function useWebSpeechSynthesis() {
       setIsSpeaking(false); setIsPreparing(false)
     }
     utterance.onerror = (e) => {
-      if (!isCurrent() || e.error === 'interrupted' || e.error === 'canceled') return
+      if (!isCurrent()) return
       clearTimers(); utteranceRef.current = null
-      setIsSpeaking(false); setIsPreparing(false); setNoVoiceAvailable(true)
+      const benign = e.error === 'interrupted' || e.error === 'canceled'
+      setIsSpeaking(false); setIsPreparing(false)
+      if (!benign) setNoVoiceAvailable(true)
     }
 
     // Keep-alive for Android Chrome bug where synthesis pauses silently

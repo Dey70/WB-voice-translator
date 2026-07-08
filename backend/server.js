@@ -866,6 +866,35 @@ app.post('/api/route', async (req, res) => {
   return res.json({ ...route, ...(destinationAccessType === 'road_then_trek' ? { trekMessage: TREK_NOTE } : {}) })
 })
 
+// ── Travel Assistant ────────────────────────────────────────────────────────
+const travelController = require('./travel/controller')
+
+app.post('/api/travel/message', async (req, res) => {
+  const { session_id: sessionId, message } = req.body || {}
+  if (!sessionId) return res.status(400).json({ error: 'Missing required field: session_id' })
+  logRequest(req, 'travel-message')
+  try {
+    const result = await travelController.handleMessage(sessionId, message)
+    return res.json(result)
+  } catch (error) {
+    console.error('[travel] message handler failed:', error.message)
+    return res.status(500).json({ type: 'error', message: 'The travel assistant could not process that message.' })
+  }
+})
+
+app.post('/api/travel/action', async (req, res) => {
+  const { session_id: sessionId, action } = req.body || {}
+  if (!sessionId || !action) return res.status(400).json({ error: 'Missing required field(s): session_id, action' })
+  logRequest(req, 'travel-action', { action })
+  try {
+    const result = await travelController.handleAction(sessionId, action)
+    return res.json(result)
+  } catch (error) {
+    console.error('[travel] action handler failed:', error.message)
+    return res.status(500).json({ type: 'error', message: 'The travel assistant could not complete that request.' })
+  }
+})
+
 app.get('/health', (_req, res) => {
   res.json({ status: 'ok', port: PORT })
 })

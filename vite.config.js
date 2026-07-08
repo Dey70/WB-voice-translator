@@ -101,6 +101,8 @@ export default defineConfig(({ mode }) => {
   process.env.AZURE_TRANSLATOR_KEY ||= env.AZURE_TRANSLATOR_KEY
   process.env.AZURE_TRANSLATOR_REGION ||= env.AZURE_TRANSLATOR_REGION
   process.env.VITE_SERPAPI_KEY ||= env.VITE_SERPAPI_KEY
+  process.env.GROQ_API_KEY ||= env.GROQ_API_KEY
+  process.env.GROQ_TRANSCRIBE_MODEL ||= env.GROQ_TRANSCRIBE_MODEL
 
   return {
     server: {
@@ -109,6 +111,9 @@ export default defineConfig(({ mode }) => {
           target: 'http://localhost:3001',
         },
         '/api/flights-info': {
+          target: 'http://localhost:3001',
+        },
+        '/api/travel': {
           target: 'http://localhost:3001',
         },
         '/route-api': {

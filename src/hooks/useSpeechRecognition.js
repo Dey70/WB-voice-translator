@@ -2,13 +2,7 @@ import { useState, useRef, useCallback, useEffect } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { SpeechRecognition } from '@capacitor-community/speech-recognition'
 import { platformServices } from '../services/platform/platformAdapter'
-
-const LANG_CODES = {
-  bn: 'bn-IN',
-  ne: 'ne-NP',
-  hi: 'hi-IN',
-  en: 'en-IN',
-}
+import { getLanguage } from '../utils/constants'
 
 const isNative = () => Capacitor.isNativePlatform()
 const NATIVE_MICROPHONE_PERMISSION_ERROR = 'Microphone access is blocked. Open KothaSetu in your device settings and allow microphone access.'
@@ -37,17 +31,6 @@ const getMediaErrorMessage = (error, isIOS) => {
     case 'AbortError': return 'Microphone access was interrupted. Tap the microphone and try again.'
     default: return 'The microphone could not be opened. Check Safari’s microphone setting and try again.'
   }
-}
-
-const getWebRecognitionError = (error, microphoneAllowed) => {
-  if ((error === 'not-allowed' || error === 'service-not-allowed') && microphoneAllowed)
-    return 'Microphone permission is allowed, but Safari speech recognition failed. Please type your sentence or refresh Safari and try again.'
-  if (error === 'not-allowed' || error === 'service-not-allowed') return SAFARI_MICROPHONE_PERMISSION_ERROR
-  if (error === 'no-speech') return 'No speech detected. Move closer to the microphone and try again.'
-  if (error === 'audio-capture') return 'Safari could not capture microphone audio. Close other apps using the microphone and try again.'
-  if (error === 'network') return 'Speech recognition needs a stable connection on this device.'
-  if (error === 'language-not-supported') return 'This spoken language is not supported on this device. Please type instead.'
-  return 'Safari speech recognition failed. Please type your sentence or refresh and try again.'
 }
 
 // ─── Native (Capacitor) implementation ───────────────────────────────────────
@@ -139,7 +122,7 @@ function useNativeSpeechRecognition() {
     setIsListening(true)
     try {
       const { matches = [] } = await SpeechRecognition.start({
-        language:       LANG_CODES[langCode] ?? langCode,
+        language:       getLanguage(langCode).speechCode || langCode,
         maxResults:     3,
         partialResults: false,
         popup:          false,
@@ -206,6 +189,8 @@ function useWebSpeechRecognition() {
   const [isRecording, setIsRecording] = useState(false)
   const [isTranscribing, setIsTranscribing] = useState(false)
   const [speechStatus, setSpeechStatus] = useState('idle')
+  const [activeSpeakerId, setActiveSpeakerId] = useState(null)
+  const [activeLanguage, setActiveLanguage] = useState(null)
   const [error,       setError]       = useState(null)
 
   const recognitionRef      = useRef(null)
@@ -227,8 +212,7 @@ function useWebSpeechRecognition() {
   const startingRef         = useRef(false)
   const mountedRef          = useRef(true)
 
-  const WebSpeechRecognition = platformServices.speechRecognition.getConstructor()
-  const isSupported          = Boolean(WebSpeechRecognition || window.MediaRecorder)
+  const isSupported          = Boolean(window.MediaRecorder && navigator.mediaDevices?.getUserMedia)
   const isIOS                = getIsIOS()
 
   const clearTimers = useCallback(() => {
@@ -304,8 +288,12 @@ function useWebSpeechRecognition() {
     microphoneAllowedRef.current = false
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-      stream.getTracks().forEach(track => track.stop())
+      activeStreamRef.current = stream
       microphoneAllowedRef.current = true
+      console.info('[KothaSetu recorder] getUserMedia succeeded', {
+        speakerId: options.speakerId || 'main', sourceLanguage: langCode,
+        targetLanguage: options.targetLanguage || null, userAgent: navigator.userAgent,
+      })
     } catch (mediaError) {
       console.error('[KothaSetu microphone error]', { name: mediaError?.name, message: mediaError?.message })
       if (mountedRef.current) setError(getMediaErrorMessage(mediaError, isIOS))
@@ -320,7 +308,12 @@ function useWebSpeechRecognition() {
     }
     sessionRef.current += 1
     const sessionId = sessionRef.current
-    const selectedLanguage = LANG_CODES[langCode] || langCode
+    const selectedLanguage = getLanguage(langCode).speechCode || langCode
+    const speakerId = options.speakerId || 'main'
+    const mode = options.mode || 'normal'
+    const recordingStartedAt = Date.now()
+    setActiveSpeakerId(speakerId)
+    setActiveLanguage(langCode)
     manualStopRef.current = false
     callbackRef.current = onResultCallback || null
     lastDeliveredRef.current = ''
@@ -350,6 +343,11 @@ function useWebSpeechRecognition() {
         const form = new FormData()
         form.append('audio', blob, `speech.${extension}`)
         form.append('language', language)
+        form.append('sourceLanguage', langCode)
+        form.append('speakerId', speakerId)
+        form.append('mode', mode)
+        form.append('durationMs', String(Date.now() - recordingStartedAt))
+        console.info('[KothaSetu recorder] sending transcription request', { speakerId, language, mode, blobSize: blob.size })
         const controller = new AbortController()
         const timeout = setTimeout(() => controller.abort(), 30000)
         let response
@@ -358,15 +356,20 @@ function useWebSpeechRecognition() {
         } finally { clearTimeout(timeout) }
         const data = await response.json().catch(() => ({}))
         if (!response.ok || !data.text) throw new Error(data.error || 'Backup transcription failed.')
+        console.info('[KothaSetu recorder] transcription received', { speakerId: data.speakerId || speakerId, text: data.text })
         deliverText(data.text)
         setError(null)
       } catch (transcriptionError) {
         console.error('[KothaSetu transcription error]', { name: transcriptionError?.name, message: transcriptionError?.message })
-        setError('Could not transcribe. Please type instead.')
+        setError(transcriptionError?.message === 'No microphone audio was recorded.'
+          ? 'No audio was captured. Please try again.'
+          : 'Could not convert speech to text. Please try again or type manually.')
       } finally {
         if (isCurrent()) {
           setIsTranscribing(false)
           setSpeechStatus('idle')
+          setActiveSpeakerId(null)
+          setActiveLanguage(null)
         }
       }
     }
@@ -382,7 +385,7 @@ function useWebSpeechRecognition() {
       setError('Microphone is allowed, but iPhone Safari could not convert speech to text. Trying backup transcription…')
       try {
         if (!window.MediaRecorder) throw new Error('MediaRecorder is unavailable.')
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+        const stream = activeStreamRef.current || await navigator.mediaDevices.getUserMedia({ audio: true })
         if (!isCurrent()) { stream.getTracks().forEach(track => track.stop()); return false }
         activeStreamRef.current = stream
         const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac']
@@ -406,10 +409,11 @@ function useWebSpeechRecognition() {
         setIsRecording(true)
         setSpeechStatus('recording')
         setError(null)
-        console.info('[KothaSetu recorder fallback started]', { reason, language: selectedLanguage, mimeType: recorder.mimeType || mimeType || 'browser-default' })
+        console.info('[KothaSetu recorder] started', { reason, speakerId, sourceLanguage: langCode, targetLanguage: options.targetLanguage || null, language: selectedLanguage, mimeType: recorder.mimeType || mimeType || 'browser-default' })
         recorderTimerRef.current = setTimeout(() => {
           if (recorder.state === 'recording') recorder.stop()
-        }, 10000)
+          setError('Recording stopped after max duration.')
+        }, 30000)
         return true
       } catch (recordingError) {
         console.error('[KothaSetu recorder fallback error]', { name: recordingError?.name, message: recordingError?.message })
@@ -417,92 +421,16 @@ function useWebSpeechRecognition() {
         activeRecorderRef.current = null
         setIsRecording(false)
         setSpeechStatus('idle')
-        setError('Could not transcribe. Please type instead.')
+        setError('Could not start recording. Please retry.')
         return false
       }
     }
 
-    if (!WebSpeechRecognition) {
-      startingRef.current = false
-      return startRecorderFallback('speech-recognition-unavailable')
-    }
-
-    const r = new WebSpeechRecognition()
-    recognitionRef.current = r
-    r.lang            = selectedLanguage
-    r.continuous      = false
-    r.interimResults  = true
-    r.maxAlternatives = 1
-
-    const compileFinal = () =>
-      [...finalResultsRef.current.entries()].sort(([a], [b]) => a - b).map(([, v]) => v).join(' ').trim()
-    r.onstart  = () => {
-      if (!isCurrent()) return
-      setIsListening(true); setSpeechStatus('listening'); setError(null)
-      recognitionTimerRef.current = setTimeout(() => {
-        if (!compileFinal() && !interimRef.current) startRecorderFallback('recognition-timeout')
-      }, 7000)
-    }
-    r.onresult = (event) => {
-      if (!isCurrent()) return
-      const parts = []
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const res  = event.results[i]
-        const best = [...res].reduce((b, a) => (a.confidence || 0) > (b.confidence || 0) ? a : b, res[0])
-        const text = best.transcript.trim()
-        if (!text) continue
-        if (res.isFinal) finalResultsRef.current.set(i, text)
-        else             parts.push(text)
-      }
-      const finalText = compileFinal()
-      const interim   = parts.join(' ').trim()
-      interimRef.current = interim
-      setInterimText(interim)
-      if (finalText) deliverText(finalText)
-    }
-    r.onerror  = (event) => {
-      if (!isCurrent() || event.error === 'aborted') return
-      console.error('[KothaSetu recognition error]', {
-        error: event.error, message: event.message || '', sourceLanguage: r.lang,
-        targetLanguage: options.targetLanguage || null,
-        userAgent: navigator.userAgent, webkitSpeechRecognition: Boolean(window.webkitSpeechRecognition),
-      })
-      recognitionErrorRef.current = true
-      setIsListening(false)
-      if (microphoneAllowedRef.current) startRecorderFallback(event.error)
-      else setError(getWebRecognitionError(event.error, false))
-    }
-    r.onend    = () => {
-      if (!isCurrent()) return
-      recognitionRef.current = null
-      let finalText = compileFinal()
-      if (!finalText && interimRef.current && !manualStopRef.current) finalText = interimRef.current.trim()
-      if (finalText) deliverText(finalText)
-      else if (!manualStopRef.current && !recognitionErrorRef.current && !fallbackStartedRef.current)
-        startRecorderFallback('no-result')
-      interimRef.current = ''
-      setInterimText('')
-      setIsListening(false)
-      if (finalText) setSpeechStatus('idle')
-    }
-
-    if (!isCurrent() || manualStopRef.current) {
-      startingRef.current = false
-      return false
-    }
-    try {
-      r.start()
-      startingRef.current = false
-    } catch (startError) {
-      recognitionRef.current = null
-      startingRef.current = false
-      console.error('[KothaSetu recognition start error]', { name: startError?.name, message: startError?.message })
-      setIsListening(false)
-      return startRecorderFallback(startError?.name || 'start-failed')
-    }
-
-    return true
-  }, [WebSpeechRecognition, disposeRecognition, isIOS, isListening, isSupported, isTranscribing, resetTranscript, stopStream])
+    // MediaRecorder is the production path on the web. Recognition support is
+    // still reported in diagnostics, but it never controls an audio session.
+    startingRef.current = false
+    return startRecorderFallback(isIOS ? 'ios-recorder-primary' : 'recorder-primary')
+  }, [disposeRecognition, isIOS, isListening, isSupported, isTranscribing, resetTranscript, stopStream])
 
   useEffect(() => {
     mountedRef.current = true
@@ -520,7 +448,12 @@ function useWebSpeechRecognition() {
     if (!active) stopListening()
   }), [stopListening])
 
-  return { transcript, interimText, isListening, isRecording, isTranscribing, speechStatus, error, isSupported, isIOS, startListening, stopListening, resetTranscript }
+  return {
+    transcript, interimText, isListening, isRecording, isTranscribing, speechStatus,
+    activeSpeakerId, activeLanguage, error, isSupported, isIOS,
+    startListening, startRecording: startListening, toggleRecording: startListening,
+    stopListening, stopRecording: stopListening, cancelRecording: stopListening, resetTranscript,
+  }
 }
 
 // ─── Public hook — picks implementation at runtime ────────────────────────────

@@ -784,7 +784,7 @@ export default function TravelInfo() {
         position:'relative', zIndex:1,
         maxWidth:640, margin:'0 auto',
         fontFamily:'var(--font-interface)',
-        paddingBottom:'calc(88px + env(safe-area-inset-bottom,0px))',
+        paddingBottom:'calc(72px + env(safe-area-inset-bottom,0px))',
       }}>
         <VaultGuideHeader backTo="/" />
 
