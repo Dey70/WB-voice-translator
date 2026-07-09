@@ -159,26 +159,59 @@ Live translation, Google Maps, current conditions, external links, and device sp
 
 ```
 src/
+├── assets/                     # Images used across pages
 ├── components/
 │   ├── layout/
-│   │   └── Navbar.jsx
-│   └── translation/
-│       ├── LanguageSelector.jsx
-│       └── Waveform.jsx
+│   │   ├── Navbar.jsx
+│   │   ├── OfflineNotice.jsx
+│   │   ├── Onboarding.jsx
+│   │   ├── PageHeader.jsx
+│   │   ├── PageMenuButton.jsx
+│   │   └── VaultGuideHeader.jsx
+│   ├── places/
+│   │   └── PlacesSubnav.jsx
+│   ├── translation/
+│   │   ├── ConversationMode.jsx
+│   │   ├── LanguageSelector.jsx
+│   │   └── Waveform.jsx
+│   └── travel/
+│       ├── RouteCard.jsx
+│       ├── WeatherCard.jsx
+│       └── travelCardLabels.js
+├── data/
+│   ├── repositories/            # Data-access layer (emergency, phrases, tourism)
+│   ├── culturalGuide.js, culturalGuideExpansion.js
+│   ├── discoveryCards.js, hiddenTourismSpots.js, regionalExpansionSpots.js
+│   ├── emergencyResources.js, festivalTimings.js, seasonalGuide.js
+│   ├── localFood.js, locationContexts.js
+│   ├── phraseExpansions.js, touristPhrases.js
+│   ├── routeAccess.js, routeMapDestinations.js
+│   ├── tourismEnglish.js, tourismLocale.js, tourismPlaceNames.js, tourismSpots.js
+│   └── contentAudit.js
 ├── hooks/
 │   ├── useSpeechRecognition.js
 │   └── useSpeechSynthesis.js
 ├── pages/
-│   ├── Translator.jsx      # Main translation page
-│   ├── Conversation.jsx    # Bilingual conversation mode
-│   ├── History.jsx         # Translation history
-│   └── Favorites.jsx       # Saved translations
+│   ├── Translator.jsx           # Main translation page
+│   ├── Conversation.jsx         # Bilingual conversation mode
+│   ├── History.jsx              # Translation history
+│   ├── Favorites.jsx            # Saved translations
+│   ├── Home.jsx, Discover.jsx, Collections.jsx
+│   ├── Guide.jsx, CulturalGuide.jsx, SeasonalGuide.jsx, FoodGuide.jsx
+│   ├── PlacesHub.jsx, TourismSpots.jsx, RouteMap.jsx
+│   ├── PhraseBank.jsx, EmergencyMode.jsx
+│   └── TravelAssistant.jsx, TravelInfo.jsx
 ├── services/
-│   └── translation.js      # Secure translation API client
+│   ├── translation.js           # Secure translation API client
+│   ├── flightService.js
+│   ├── hotelService.js
+│   └── platform/platformAdapter.js  # Web/Capacitor platform abstraction
 ├── store/
-│   └── appStore.js         # Zustand global state
+│   └── appStore.js              # Zustand global state
+├── styles/                      # Page-specific CSS (guide, emergency, food, route map, etc.)
 └── utils/
-    └── constants.js        # Language definitions
+    ├── constants.js             # Language definitions
+    └── bookingLinks.js
 ```
 
 ---
